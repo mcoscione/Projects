@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0f0f1a;color:#e0e0e0;min-height:100vh}
+.app{max-width:1200px;margin:0 auto;padding:1.5rem}
+.header{text-align:center;margin-bottom:1.5rem}
+.header h1{font-size:1.5rem;font-weight:600;color:#d4a017}
+.header p{font-size:.8rem;color:#666;margin-top:.3rem}
+.spot-bar{background:#16213e;border:1px solid #2a2a4a;border-radius:10px;padding:.8rem 1.3rem;display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;flex-wrap:wrap;gap:.8rem}
+.spot-val{font-size:1.4rem;font-weight:700;color:#d4a017}
+.spot-sub{font-size:.75rem;color:#666;margin-top:2px}
+.spread-badge{padding:.3rem .8rem;border-radius:6px;font-size:.8rem;font-weight:600}
+.spread-pos{background:#0d2a15;color:#2ecc71;border:1px solid #1a4a25}
+.spread-neg{background:#2a0808;color:#e94560;border:1px solid #4a1515}
+.spot-ctrl{display:flex;align-items:center;gap:.5rem}
+.spot-ctrl label{font-size:.75rem;color:#666}
+.spot-ctrl input{background:#0f0f1a;border:1px solid #2a2a4a;border-radius:6px;color:#e0e0e0;padding:.3rem .6rem;width:120px;font-size:.85rem}
+.tabs{display:flex;gap:.4rem;margin-bottom:1.3rem;border-bottom:1px solid #2a2a4a;padding-bottom:0;flex-wrap:wrap}
+.tab{background:none;border:none;color:#666;padding:.55rem .9rem;cursor:pointer;font-size:.82rem;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .18s}
+.tab.active{color:#d4a017;border-bottom-color:#d4a017}
+.tab:hover:not(.active){color:#bbb}
+.fix-banner{background:#1a0d00;border:1px solid #4a2a00;border-radius:8px;padding:.9rem 1.1rem;margin-bottom:1.2rem;font-size:.82rem;line-height:1.6;color:#c8a830}
+.fix-banner b{color:#d4a017}
+.fix-banner code{background:#0f0f1a;border:1px solid #3a2a10;border-radius:3px;padding:1px 5px;font-size:.78rem;color:#e6c87a;font-family:monospace}
+.grid-2{display:grid;grid-template-columns:300px 1fr;gap:1.2rem;align-items:start}
+.panel{background:#16213e;border:1px solid #2a2a4a;border-radius:10px;padding:1.1rem}
+.panel h3{font-size:.72rem;font-weight:600;color:#d4a017;letter-spacing:.09em;text-transform:uppercase;margin-bottom:.9rem}
+.field{margin-bottom:.8rem}
+.field label{display:block;font-size:.75rem;color:#999;margin-bottom:.25rem}
+.field input{width:100%;background:#0f0f1a;border:1px solid #2a2a4a;border-radius:6px;color:#e0e0e0;padding:.38rem .6rem;font-size:.85rem}
+.field input:focus{outline:none;border-color:#d4a017}
+.field .hint{font-size:.7rem;color:#555;margin-top:.2rem;line-height:1.4}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1.1rem}
+.metric{background:#0f0f1a;border-radius:8px;padding:.75rem .9rem;border:1px solid #2a2a4a}
+.metric .label{font-size:.7rem;color:#666;margin-bottom:.25rem}
+.metric .value{font-size:1.2rem;font-weight:600}
+.pos{color:#2ecc71}.neg{color:#e94560}.gold{color:#d4a017}
+.metric .sub{font-size:.7rem;color:#555;margin-top:.2rem}
+.chart-wrap{position:relative;width:100%}
+.chart-wrap.h260{height:260px}
+.chart-wrap.h300{height:300px}
+.chart-wrap.h340{height:340px}
+.cost-table{width:100%;font-size:.8rem;border-collapse:collapse}
+.cost-table td{padding:.32rem .1rem;border-bottom:1px solid #1a2a40;color:#bbb}
+.cost-table td:last-child{text-align:right}
+.cost-table tr.rev td{color:#2ecc71}
+.cost-table tr.total td{color:#fff;font-weight:600;border-top:1px solid #2a2a4a;border-bottom:none}
+.cost-table tr.spread td{color:#d4a017;font-style:italic}
+.verdict{border-radius:8px;padding:.75rem 1rem;margin-bottom:.9rem;font-size:.82rem}
+.verdict.strong{background:#0d2a15;border:1px solid #1a4a25;color:#2ecc71}
+.verdict.moderate{background:#2a1f08;border:1px solid #4a3510;color:#e6a817}
+.verdict.marginal{background:#2a1500;border:1px solid #4a2500;color:#e67e22}
+.verdict.bad{background:#2a0808;border:1px solid #4a1515;color:#e94560}
+.pb-table{width:100%;font-size:.78rem;border-collapse:collapse;margin-top:.7rem}
+.pb-table th{color:#666;font-weight:500;padding:.35rem .4rem;text-align:left;border-bottom:1px solid #2a2a4a}
+.pb-table td{padding:.35rem .4rem;border-bottom:1px solid #1a2a40}
+.pb-table .never{color:#e94560}
+.pb-table .ok{color:#2ecc71}
+.pb-table .live{background:#1a2a30}
+.badge{display:inline-block;font-size:.66rem;padding:1px 5px;border-radius:3px;background:#1a3020;color:#2ecc71;margin-left:.3rem}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:.7rem}
+.ld{display:flex;align-items:center;gap:5px;font-size:.72rem;color:#888}
+.ldot{width:10px;height:4px;border-radius:2px;flex-shrink:0}
+.wt-row{background:transparent;border-bottom:1px solid #1a2a40}
+.wt-row td{padding:.35rem .4rem;font-size:.78rem}
+.wt-row.wt-live{background:#1a2a30}
+@media(max-width:720px){.grid-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="header">
+  <h1>Gold Refinery ROI Dashboard</h1>
+  <p>All weights in grams &nbsp;·&nbsp; Prices in USD &nbsp;·&nbsp; Edit any input to update instantly</p>
+</div>
+
+<div class="fix-banner">
+  <b>How scrap gold is priced:</b> Scrap is valued on its <b>pure-gold content</b>, not face weight.
+  You pay the scrap seller: <code>spot × purity × (1 − your discount%)</code>.
+  Your <b>refiner's discount</b> is the margin you keep from the scrap transaction — typically 3–8%.
+  A positive <b>gross spread per pure gram</b> = sell price minus your cost per pure gram = the refinery is fundamentally viable.
+</div>
+
+<div class="spot-bar">
+  <div>
+    <div class="spot-val" id="spotDisplay">$102.89 / g</div>
+    <div class="spot-sub" id="spotOz">≡ $3,200.00 / troy oz</div>
+  </div>
+  <div id="spreadBadge" class="spread-badge spread-pos">Spread: $0.00 / pure g</div>
+  <div class="spot-ctrl">
+    <label>Override spot ($/g)</label>
+    <input type="number" id="spotG" value="102.89" step="0.01" min="1"/>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="show('inputs',this)">Inputs</button>
+  <button class="tab" onclick="show('results',this)">Base Results</button>
+  <button class="tab" onclick="show('charts',this)">ROI Charts</button>
+  <button class="tab" onclick="show('payback',this)">Payback Projection</button>
+  <button class="tab" onclick="show('whatif',this)">What-If Analysis</button>
+</div>
+
+<!-- INPUTS -->
+<div id="tab-inputs">
+<div class="grid-2">
+  <div>
+    <div class="panel">
+      <h3>Refinery Inputs</h3>
+      <div class="field"><label>Total capital invested (USD)</label><input type="number" id="inv" value="2500000" step="50000"/></div>
+      <div class="field"><label>Raw gold purchased / month (g)</label><input type="number" id="rawG" value="30000" step="1000"/><div class="hint" id="rawGhint"></div></div>
+      <div class="field"><label>Incoming raw gold purity (%)</label><input type="number" id="rawPurity" value="85" step="0.5" min="1" max="100"/></div>
+      <div class="field"><label>Refining process yield (%)</label><input type="number" id="refYield" value="98" step="0.1" min="1" max="100"/></div>
+      <div class="field"><label>Output refined gold purity (%)</label><input type="number" id="outPurity" value="99.99" step="0.01" min="50" max="100"/></div>
+    </div>
+    <div class="panel" style="margin-top:.9rem">
+      <h3>Scenario Settings</h3>
+      <div class="field"><label>Price swing ± (%)</label><input type="number" id="swing" value="20" step="5" min="5" max="50"/></div>
+      <div class="field"><label>Projection years</label><input type="number" id="projYrs" value="10" step="1" min="1" max="30"/></div>
+      <div class="field"><label>Volume scenarios (g/mo, comma-separated)</label><input type="text" id="vols" value="15000, 30000, 50000"/></div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <h3>Pricing &amp; Costs</h3>
+      <div class="field">
+        <label>Refiner's discount on scrap (%)</label>
+        <input type="number" id="disc" value="5" step="0.5" min="0" max="50"/>
+        <div class="hint">You pay scrap seller: spot × purity × (1 − this%). Typical range: 3–8%.<br>Higher discount = more margin per gram bought.</div>
+      </div>
+      <div class="field">
+        <label>Sell-side premium on refined gold (%)</label>
+        <input type="number" id="sellPrem" value="1.5" step="0.1" min="-10" max="20"/>
+        <div class="hint" id="sellHint">You receive spot × (1 + this%) when selling refined gold.</div>
+      </div>
+      <div class="field"><label>Refining / chemical processing cost ($/g refined)</label><input type="number" id="refCost" value="0.80" step="0.05" min="0"/></div>
+      <div class="field"><label>Labour &amp; salaries (USD/month)</label><input type="number" id="labour" value="45000" step="1000"/></div>
+      <div class="field"><label>Overhead — rent, utilities, insurance, admin</label><input type="number" id="overhead" value="20000" step="1000"/></div>
+      <div class="field"><label>Assay, testing &amp; certification</label><input type="number" id="assay" value="3000" step="500"/></div>
+      <div class="field"><label>Finance charges / loan interest</label><input type="number" id="finance" value="8000" step="500"/></div>
+      <div class="field"><label>Other / contingency</label><input type="number" id="other" value="4000" step="500"/></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- RESULTS -->
+<div id="tab-results" style="display:none">
+<div class="grid-2">
+  <div>
+    <div id="vdict" class="verdict strong"></div>
+    <div class="metrics" id="mGrid"></div>
+    <div class="panel"><h3>Monthly Cash Flow</h3><table class="cost-table" id="cTable"></table></div>
+  </div>
+  <div class="panel"><h3>Monthly Cost Breakdown</h3><div class="chart-wrap h300"><canvas id="wfChart"></canvas></div></div>
+</div>
+</div>
+
+<!-- CHARTS -->
+<div id="tab-charts" style="display:none">
+<div class="panel">
+  <h3>Cumulative Net Profit Over Time — price scenarios</h3>
+  <div id="cLeg" class="legend"></div>
+  <div class="chart-wrap h340"><canvas id="cumChart"></canvas></div>
+</div>
+<div class="panel" style="margin-top:1rem">
+  <h3>Annual Net Profit vs. Monthly Throughput</h3>
+  <div class="chart-wrap h260"><canvas id="volChart"></canvas></div>
+</div>
+<div class="panel" style="margin-top:1rem">
+  <h3>Sensitivity analysis — ±10% on key variables</h3>
+  <div id="torWrap" class="chart-wrap"></div>
+</div>
+</div>
+
+<!-- PAYBACK -->
+<div id="tab-payback" style="display:none">
+<div class="panel">
+  <h3>Month-by-month cumulative cash position — payback projection</h3>
+  <p style="font-size:.78rem;color:#555;margin-bottom:.7rem">Stars mark the exact month the investment is recovered.</p>
+  <div id="pbLeg" class="legend"></div>
+  <div class="chart-wrap h340"><canvas id="pbChart"></canvas></div>
+</div>
+<div class="panel" style="margin-top:1rem">
+  <h3>Payback sensitivity — months to recover investment</h3>
+  <table class="pb-table" id="pbTable"></table>
+</div>
+</div>
+
+<!-- WHAT-IF -->
+<div id="tab-whatif" style="display:none">
+<div id="wiContent"></div>
+</div>
+
+<script>
+const TROY=31.1035,PAL=['#E74C3C','#E67E22','#F1C40F','#2ECC71','#1ABC9C','#3498DB','#9B59B6','#E91E63','#00BCD4'];
+let CHS={};
+
+function g(id){const e=document.getElementById(id);if(!e)return 0;return e.type==='text'?e.value:parseFloat(e.value)||0;}
+
+function calc(spotG,rawG_ov){
+  const inv=g('inv'),rawG=rawG_ov!==undefined?rawG_ov:g('rawG');
+  const rawPur=g('rawPurity')/100,yld=g('refYield')/100;
+  const disc=g('disc')/100,sellP=g('sellPrem')/100;
+  const refCost=g('refCost'),labour=g('labour'),overhead=g('overhead');
+  const assay=g('assay'),finance=g('finance'),other=g('other');
+  // CORRECT formula: scrap priced on pure-gold content
+  const rawCostG   = spotG * rawPur * (1 - disc);
+  const rawTotal   = rawCostG * rawG;
+  const pureIn     = rawG * rawPur;
+  const refinedG   = pureIn * yld;
+  const sellG      = spotG * (1 + sellP);
+  const revenue    = refinedG * sellG;
+  const sellInc    = refinedG * spotG * sellP;
+  const refVar     = refinedG * refCost;
+  const fixed      = labour+overhead+assay+finance+other;
+  const total      = rawTotal+refVar+fixed;
+  const gross      = revenue-rawTotal-refVar;
+  const net        = revenue-total;
+  const annual     = net*12;
+  const mROI       = inv?(net/inv*100):0;
+  const aROI       = mROI*12;
+  const payback    = net>0?inv/net:Infinity;
+  const costPureG  = rawCostG/rawPur;   // = spotG*(1-disc)
+  const spread     = sellG - costPureG; // gross spread per pure gram
+  return{spotG,sellG,rawCostG,costPureG,spread,rawG,rawTotal,refinedG,
+    revenue,sellInc,refVar,fixed,total,gross,net,annual,
+    mROI,aROI,payback,inv,
+    gMargin:revenue?(gross/revenue*100):0,
+    nMargin:revenue?(net/revenue*100):0,
+    labour,overhead,assay,finance,other};
+}
+
+function fU(v){if(Math.abs(v)>=1e6)return(v<0?'-':'')+'$'+Math.abs(v/1e6).toFixed(2)+'M';if(Math.abs(v)>=1e3)return(v<0?'-':'')+'$'+Math.abs(v/1e3).toFixed(0)+'K';return(v<0?'-':'')+'$'+Math.abs(v).toFixed(0);}
+function fP(v){return(v>=0?'+':'')+v.toFixed(2)+'%';}
+function fPb(m){if(!isFinite(m))return'Never';return m.toFixed(0)+' mo ('+( m/12).toFixed(1)+' yr)';}
+function prices(){const s=g('spotG'),sw=g('swing')/100,n=9;return Array.from({length:n},(_,i)=>parseFloat((s*(1-sw+i*(2*sw/(n-1)))).toFixed(5)));}
+function vols(){return g('vols').split(',').map(x=>parseFloat(x.trim())).filter(x=>x>0);}
+function destroyC(id){if(CHS[id]){CHS[id].destroy();delete CHS[id];}}
+
+function updateTop(){
+  const s=g('spotG');
+  document.getElementById('spotDisplay').textContent='$'+s.toFixed(4)+' / g';
+  document.getElementById('spotOz').textContent='≡ $'+(s*TROY).toFixed(2)+' / troy oz';
+  const r=calc(s);
+  const sb=document.getElementById('spreadBadge');
+  sb.textContent='Spread: $'+r.spread.toFixed(4)+' / pure g';
+  sb.className='spread-badge '+(r.spread>=0?'spread-pos':'spread-neg');
+  // sell hint
+  const op=g('outPurity');
+  const sh=document.getElementById('sellHint');
+  if(sh)sh.textContent='Typical '+(op>=99.99?'1.50%':op>=99.9?'1.00%':op>=99.5?'0.50%':'0.00%')+' for '+op.toFixed(2)+'% purity';
+  const rh=document.getElementById('rawGhint');
+  if(rh)rh.textContent='≈ '+(g('rawG')/TROY).toFixed(1)+' troy oz';
+}
+
+function renderResults(){
+  const s=g('spotG'),r=calc(s);
+  let cls,msg;
+  if(r.aROI>=20){cls='strong';msg='Strong — annual ROI ≥ 20%. Highly attractive investment.'}
+  else if(r.aROI>=10){cls='moderate';msg='Moderate — ROI 10–20%. Viable with disciplined cost control.'}
+  else if(r.aROI>0){cls='marginal';msg='Marginal — positive but low ROI. Monitor gold price closely.'}
+  else{cls='bad';msg='Unprofitable at current settings. Increase discount or volume, or reduce costs.'}
+  document.getElementById('vdict').className='verdict '+cls;
+  document.getElementById('vdict').textContent=msg;
+
+  document.getElementById('mGrid').innerHTML=`
+    <div class="metric"><div class="label">Monthly net profit</div><div class="value ${r.net>=0?'pos':'neg'}">${fU(r.net)}</div><div class="sub">margin: ${r.nMargin.toFixed(1)}%</div></div>
+    <div class="metric"><div class="label">Annual net profit</div><div class="value ${r.annual>=0?'pos':'neg'}">${fU(r.annual)}</div></div>
+    <div class="metric"><div class="label">Annual ROI</div><div class="value ${r.aROI>=0?'pos':'neg'}">${fP(r.aROI)}</div><div class="sub">monthly: ${fP(r.mROI)}</div></div>
+    <div class="metric"><div class="label">Payback period</div><div class="value gold">${fPb(r.payback)}</div></div>
+    <div class="metric"><div class="label">Gross spread / pure g</div><div class="value ${r.spread>=0?'pos':'neg'}">$${r.spread.toFixed(4)}</div><div class="sub">sell $${r.sellG.toFixed(4)} − cost $${r.costPureG.toFixed(4)}</div></div>
+    <div class="metric"><div class="label">Refined output / mo</div><div class="value gold">${r.refinedG.toFixed(0)} g</div><div class="sub">≡ ${(r.refinedG/TROY).toFixed(1)} oz</div></div>
+  `;
+
+  document.getElementById('cTable').innerHTML=[
+    ['rev','Revenue (refined @ sell price)',r.revenue],
+    ['','  Sell-side premium income',r.sellInc],
+    ['','  Gross spread contribution',r.refinedG*r.spread],
+    ['','Scrap gold purchase cost',-r.rawTotal],
+    ['','Refining / chemical cost',-r.refVar],
+    ['','Labour',-r.labour],
+    ['','Overhead',-r.overhead],
+    ['','Assay & certification',-r.assay],
+    ['','Finance',-r.finance],
+    ['','Other',-r.other],
+    ['total','Net profit / month',r.net],
+  ].map(([c,l,v])=>`<tr class="${c}"><td>${l}</td><td style="color:${v>=0?'#2ecc71':'#e94560'}">${v>=0?'':'-'}$${Math.abs(v).toLocaleString('en',{maximumFractionDigits:0})}</td></tr>`).join('');
+
+  destroyC('wf');
+  const labs=['Revenue','Scrap Cost','Refining','Labour','Overhead','Assay','Finance','Other','Net Profit'];
+  const vals=[r.revenue,-r.rawTotal,-r.refVar,-r.labour,-r.overhead,-r.assay,-r.finance,-r.other,r.net];
+  CHS['wf']=new Chart(document.getElementById('wfChart'),{
+    type:'bar',data:{labels:labs,datasets:[{data:vals.map(Math.abs),backgroundColor:vals.map((v,i)=>i===0?'#2ecc71':i===vals.length-1?(v>=0?'#2ecc71':'#e94560'):'#e94560'),borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const v=vals[c.dataIndex];return(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en',{maximumFractionDigits:0})}}}},scales:{x:{ticks:{color:'#666',font:{size:9}},grid:{color:'#1a2a40'}},y:{ticks:{color:'#666',font:{size:9},callback:v=>fU(v)},grid:{color:'#1a2a40'}}}}
+  });
+}
+
+function renderCharts(){
+  const s=g('spotG'),py=g('projYrs')||10,ps=prices();
+  const months=Array.from({length:py*12},(_,i)=>i+1);
+  destroyC('cum');
+  const leg=document.getElementById('cLeg');
+  leg.innerHTML=ps.map((p,i)=>`<div class="ld"><div class="ldot" style="background:${PAL[i]}"></div>$${p.toFixed(2)}/g${Math.abs(p-s)/s<0.001?' <b style="color:#d4a017">LIVE</b>':''}</div>`).join('');
+
+  CHS['cum']=new Chart(document.getElementById('cumChart'),{
+    type:'line',
+    data:{labels:months.map(m=>m%12===0?'Yr '+(m/12):''),
+      datasets:[...ps.map((p,i)=>{const r=calc(p);const isL=Math.abs(p-s)/s<0.001;
+        return{label:'$'+p.toFixed(2)+'/g',data:months.map(m=>Math.round(r.net*m-r.inv)),
+          borderColor:PAL[i],backgroundColor:'transparent',borderWidth:isL?2.5:1.2,
+          borderDash:isL?[]:[4,3],pointRadius:0,tension:0};}),
+        {label:'Zero',data:months.map(()=>0),borderColor:'rgba(255,255,255,0.25)',borderDash:[2,2],borderWidth:1,pointRadius:0,tension:0}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>{if(c.datasetIndex===ps.length)return null;return c.dataset.label+': '+fU(c.raw)}}}},scales:{x:{ticks:{color:'#666',font:{size:9},maxRotation:0},grid:{color:'#1a2a40'}},y:{ticks:{color:'#666',font:{size:9},callback:v=>fU(v)},grid:{color:'#1a2a40'}}}}
+  });
+
+  destroyC('vol');
+  const rawG=g('rawG'),vr=Array.from({length:80},(_,i)=>rawG*0.3+i*(rawG*2.2/79));
+  const pSub=[ps[0],ps[Math.floor(ps.length/2)],ps[ps.length-1]];
+  CHS['vol']=new Chart(document.getElementById('volChart'),{
+    type:'line',
+    data:{labels:vr.map(v=>(v/1000).toFixed(1)+' kg'),
+      datasets:[...pSub.map((p,i)=>({label:'$'+p.toFixed(2)+'/g',data:vr.map(v=>Math.round(calc(p,v).annual)),
+        borderColor:[PAL[0],PAL[4],PAL[8]][i],backgroundColor:'transparent',borderWidth:2,pointRadius:0,tension:0})),
+        {label:'Zero',data:vr.map(()=>0),borderColor:'rgba(255,255,255,0.25)',borderDash:[2,2],borderWidth:1,pointRadius:0,tension:0}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fU(c.raw)}}},scales:{x:{ticks:{color:'#666',font:{size:9},maxTicksLimit:10},grid:{color:'#1a2a40'}},y:{ticks:{color:'#666',font:{size:9},callback:v=>fU(v)},grid:{color:'#1a2a40'}}}}
+  });
+
+  destroyC('tor');
+  const baseR=calc(s),baseROI=baseR.aROI;
+  function roiFor(key,val){
+    const saved={rawG:g('rawG'),rawPurity:g('rawPurity'),refYield:g('refYield'),disc:g('disc'),sellPrem:g('sellPrem'),refCost:g('refCost'),labour:g('labour'),overhead:g('overhead')};
+    const map={raw_gold_g:'rawG',raw_purity:'rawPurity',yld:'refYield',disc:'disc',sellP:'sellPrem',refCost:'refCost',labour:'labour',overhead:'overhead'};
+    const elId=map[key];
+    let s2=s,rawG2=undefined;
+    if(key==='spot')s2=val;
+    else if(key==='raw_gold_g')rawG2=val;
+    else if(elId){document.getElementById(elId).value=val;}
+    const r=calc(s2,rawG2);
+    Object.entries(saved).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v;});
+    return r.aROI;
+  }
+  const vars=[
+    {l:'Gold price',k:'spot',b:s},
+    {l:'Volume (g/mo)',k:'raw_gold_g',b:g('rawG')},
+    {l:'Raw purity',k:'raw_purity',b:g('rawPurity')},
+    {l:'Refining yield',k:'yld',b:g('refYield')},
+    {l:'Refiner discount',k:'disc',b:g('disc')},
+    {l:'Sell premium',k:'sellP',b:g('sellPrem')},
+    {l:'Refining cost/g',k:'refCost',b:g('refCost')},
+    {l:'Labour',k:'labour',b:g('labour')},
+    {l:'Overhead',k:'overhead',b:g('overhead')},
+  ].map(v=>({...v,lo:roiFor(v.k,v.b*0.9)-baseROI,hi:roiFor(v.k,v.b*1.1)-baseROI}))
+   .sort((a,b)=>Math.abs(b.hi-b.lo)-Math.abs(a.hi-a.lo));
+
+  const tw=document.getElementById('torWrap');
+  tw.style.height=Math.max(260,vars.length*38+60)+'px';
+  tw.innerHTML='<canvas id="torChart"></canvas>';
+  CHS['tor']=new Chart(document.getElementById('torChart'),{
+    type:'bar',
+    data:{labels:vars.map(v=>v.l),datasets:[
+      {label:'-10%',data:vars.map(v=>parseFloat(v.lo.toFixed(2))),backgroundColor:vars.map(v=>v.lo<0?'#e94560':'#2ecc71'),barPercentage:0.6},
+      {label:'+10%',data:vars.map(v=>parseFloat(v.hi.toFixed(2))),backgroundColor:vars.map(v=>v.hi>0?'#2ecc71':'#e94560'),barPercentage:0.6}
+    ]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fP(c.raw)}}},scales:{x:{ticks:{color:'#666',font:{size:9},callback:v=>fP(v)},grid:{color:'#1a2a40'}},y:{ticks:{color:'#999',font:{size:10}},grid:{color:'#1a2a40'}}}}
+  });
+}
+
+function renderPayback(){
+  const s=g('spotG'),py=g('projYrs')||10,ps=prices(),maxM=py*12;
+  const mRange=Array.from({length:maxM+1},(_,m)=>m);
+  const data=ps.map((p,i)=>{const r=calc(p);return{p,r,col:PAL[i],isL:Math.abs(p-s)/s<0.001};});
+
+  document.getElementById('pbLeg').innerHTML=data.map(d=>`<div class="ld"><div class="ldot" style="background:${d.col}"></div>$${d.p.toFixed(2)}/g${d.isL?' <b style="color:#d4a017">LIVE</b>':''}</div>`).join('');
+  destroyC('pb');
+  CHS['pb']=new Chart(document.getElementById('pbChart'),{
+    type:'line',
+    data:{labels:mRange.map(m=>m%12===0?'Yr '+(m/12):''),
+      datasets:[...data.map(d=>{
+        const cash=mRange.map(m=>Math.round(d.r.net*m-d.r.inv));
+        const pbM=d.r.payback;
+        const pr=mRange.map(m=>isFinite(pbM)&&Math.abs(m-Math.round(pbM))<1?8:0);
+        const ps2=mRange.map(m=>isFinite(pbM)&&Math.abs(m-Math.round(pbM))<1?'star':'circle');
+        return{label:'$'+d.p.toFixed(2)+'/g',data:cash,borderColor:d.col,backgroundColor:'transparent',
+          borderWidth:d.isL?2.8:1.3,borderDash:d.isL?[]:[4,3],
+          pointRadius:pr,pointStyle:ps2,pointBackgroundColor:d.col,tension:0};
+      }),
+      {label:'Breakeven',data:mRange.map(()=>0),borderColor:'rgba(255,255,255,0.35)',borderDash:[3,3],borderWidth:1,pointRadius:0,tension:0},
+      {label:'Investment',data:mRange.map(()=>Math.round(-g('inv'))),borderColor:'#e94560',borderDash:[2,4],borderWidth:1,pointRadius:0,tension:0}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>{if(c.datasetIndex>=ps.length)return null;return c.dataset.label+': '+fU(c.raw)}}}},scales:{x:{ticks:{color:'#666',font:{size:9},maxRotation:0},grid:{color:'#1a2a40'}},y:{ticks:{color:'#666',font:{size:9},callback:v=>fU(v)},grid:{color:'#1a2a40'}}}}
+  });
+
+  const vs=vols();
+  document.getElementById('pbTable').innerHTML=
+    '<tr><th>Gold price</th>'+vs.map(v=>`<th>${(v/1000).toFixed(0)}k g/mo</th>`).join('')+'</tr>'+
+    ps.map((p,pi)=>{
+      const isL=Math.abs(p-s)/s<0.001;
+      return`<tr class="${isL?'live':''}">`+
+        `<td style="color:#ccc">$${p.toFixed(2)}/g${isL?'<span class="badge">LIVE</span>':''}</td>`+
+        vs.map(v=>{const r=calc(p,v);return isFinite(r.payback)?`<td class="ok">${r.payback.toFixed(0)} mo (${(r.payback/12).toFixed(1)} yr)</td>`:`<td class="never">Never</td>`;}).join('')+
+      `</tr>`;
+    }).join('');
+}
+
+function renderWhatif(){
+  const s=g('spotG'),ps=prices(),vs=vols();
+  document.getElementById('wiContent').innerHTML=vs.map(vol=>`
+    <div class="panel" style="margin-bottom:1rem">
+    <h3>Volume: ${vol.toLocaleString()} g / mo (≡ ${(vol/TROY).toFixed(1)} oz)</h3>
+    <table style="width:100%;font-size:.78rem;border-collapse:collapse;margin-top:.6rem">
+    <tr style="color:#555;font-size:.72rem"><th style="text-align:left;padding:.35rem .3rem;border-bottom:1px solid #2a2a4a">Price ($/g)</th><th style="text-align:right;padding:.35rem .3rem;border-bottom:1px solid #2a2a4a">Spread/g</th><th style="text-align:right;padding:.35rem .3rem;border-bottom:1px solid #2a2a4a">Revenue</th><th style="text-align:right;padding:.35rem .3rem;border-bottom:1px solid #2a2a4a">Net/mo</th><th style="text-align:right;padding:.35rem .3rem;border-bottom:1px solid #2a2a4a">Ann. ROI</th><th style="text-align:right;padding:.35rem .3rem;border-bottom:1px solid #2a2a4a">Payback</th></tr>
+    ${ps.map(p=>{const r=calc(p,vol);const isL=Math.abs(p-s)/s<0.001;
+      return`<tr style="background:${isL?'#1a2a30':'transparent'};border-bottom:1px solid #1a2a40">
+        <td style="padding:.35rem .3rem;color:#ccc">$${p.toFixed(4)}${isL?'<span class="badge">LIVE</span>':''}</td>
+        <td style="text-align:right;padding:.35rem .3rem;color:${r.spread>=0?'#2ecc71':'#e94560'}">$${r.spread.toFixed(4)}</td>
+        <td style="text-align:right;padding:.35rem .3rem;color:#888">${fU(r.revenue)}</td>
+        <td style="text-align:right;padding:.35rem .3rem;color:${r.net>=0?'#2ecc71':'#e94560'}">${fU(r.net)}</td>
+        <td style="text-align:right;padding:.35rem .3rem;color:${r.aROI>=0?'#2ecc71':'#e94560'}">${fP(r.aROI)}</td>
+        <td style="text-align:right;padding:.35rem .3rem;color:${isFinite(r.payback)?'#2ecc71':'#e94560'}">${isFinite(r.payback)?r.payback.toFixed(0)+' mo':'Never'}</td>
+      </tr>`;}).join('')}
+    </table></div>`).join('');
+}
+
+function show(name,btn){
+  ['inputs','results','charts','payback','whatif'].forEach(t=>document.getElementById('tab-'+t).style.display=t===name?'':'none');
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  if(name==='results')renderResults();
+  if(name==='charts')renderCharts();
+  if(name==='payback')renderPayback();
+  if(name==='whatif')renderWhatif();
+}
+
+document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{
+  updateTop();
+  const a=document.querySelector('.tab.active');
+  if(!a)return;
+  const t=a.textContent.toLowerCase();
+  if(t.includes('base')||t.includes('result'))renderResults();
+  if(t.includes('chart'))renderCharts();
+  if(t.includes('payback'))renderPayback();
+  if(t.includes('what'))renderWhatif();
+}));
+
+updateTop();
+</script>
+</body>
+</html>
